@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>沖繩那霸新都心逛街地圖</title>
+    <!-- Leaflet 地圖 CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            background-color: #f5f7fa;
+        }
+        .container {
+            display: flex;
+            height: 100%;
+            flex-direction: row;
+        }
+        /* 左側列表 */
+        .sidebar {
+            width: 380px;
+            background: white;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            overflow-y: auto;
+            padding: 20px;
+            z-index: 1000;
+        }
+        h1 {
+            font-size: 20px;
+            color: #2c3e50;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #3498db;
+        }
+        .place-card {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .place-card:hover {
+            border-color: #3498db;
+            box-shadow: 0 4px 6px rgba(52, 152, 219, 0.1);
+            transform: translateY(-2px);
+        }
+        .place-name {
+            font-weight: bold;
+            color: #2d3748;
+            font-size: 16px;
+            margin-bottom: 5px;
+        }
+        .place-address {
+            font-size: 12px;
+            color: #718096;
+            margin-bottom: 8px;
+            line-height: 1.4;
+        }
+        .sub-items {
+            background: #f8fafc;
+            border-left: 3px solid #cbd5e1;
+            padding: 8px 12px;
+            font-size: 13px;
+            color: #4a5568;
+            border-radius: 0 4px 4px 0;
+            margin-bottom: 8px;
+        }
+        .sub-items ul {
+            margin: 5px 0 0 0;
+            padding-left: 18px;
+        }
+        .gmap-btn {
+            display: inline-block;
+            font-size: 12px;
+            color: white;
+            background-color: #3498db;
+            padding: 6px 12px;
+            border-radius: 4px;
+            text-decoration: none;
+            margin-top: 5px;
+            transition: background 0.2s;
+        }
+        .gmap-btn:hover {
+            background-color: #2980b9;
+        }
+        /* 右側地圖 */
+        #map {
+            flex: 1;
+            height: 100%;
+        }
+        /* 手機板響應式優化 */
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column-reverse;
+            }
+            .sidebar {
+                width: 100%;
+                height: 45%;
+            }
+            #map {
+                height: 55%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- 左側景點列表 -->
+    <div class="sidebar">
+        <h1>那霸新都心購物地圖 📍</h1>
+        <div id="place-list"></div>
+    </div>
+    
+    <!-- 右側地圖顯示 -->
+    <div id="map"></div>
+</div>
+
+<!-- Leaflet 地圖 JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // 景點資料陣列（包含經緯度、名稱、地址與 Google 地圖連結）
+    const locations = [
+        {
+            id: 1,
+            name: "1. UNIQLO 天久樂市店",
+            address: "1 Chome-1-1 Ameku, Naha, Okinawa 900-0005日本",
+            lat: 26.233481,
+            lng: 127.691763,
+            gmap: "https://maps.google.com/?cid=6089145866902250252",
+            details: ""
+        },
+        {
+            id: 2,
+            name: "2. 西松屋 那霸新都心店",
+            address: "3 Chome-4-26 Omoromachi, Naha, Okinawa 900-0006日本",
+            lat: 26.230752,
+            lng: 127.694663,
+            gmap: "https://maps.google.com/?cid=17409245490492721596",
+            details: ""
+        },
+        {
+            id: 3,
+            name: "3. 玩具反斗城 / Babies R Us",
+            address: "１階, 3 Chome-3-1 Omoromachi, Naha, Okinawa 900-0006日本",
+            lat: 26.230005,
+            lng: 127.694462,
+            gmap: "https://maps.google.com/?cid=16131574728359411622",
+            details: ""
+        },
+        {
+            id: 4,
+            name: "4. SAN-A Naha Main Place",
+            address: "4 Chome-4-9 Omoromachi, Naha, Okinawa 900-0006日本",
+            lat: 26.225381,
+            lng: 127.695583,
+            gmap: "https://maps.google.com/?cid=1839592170347998809",
+            details: `
+                <strong>樓層逛街重點：</strong>
+                <ul>
+                    <li>ABC-MART - 2F (核桃拖鞋、慢跑鞋)</li>
+                    <li>Moujonjon 童裝 - 2F</li>
+                    <li>3COINS +plus - 1F</li>
+                    <li>首里石鹼 - 1F</li>
+                    <li>無印良品 - 1F & 2F</li>
+                    <li>EDION 電器行 - 1F</li>
+                </ul>
+            `
+        },
+        {
+            id: 5,
+            name: "5. 大國藥妝 ダイコク 新都心店",
+            address: "4 Chome-2-8 Omoromachi, Naha, Okinawa 900-0006日本",
+            lat: 26.226500,
+            lng: 127.693100,
+            gmap: "https://maps.google.com/?cid=1409219040591029605",
+            details: ""
+        },
+        {
+            id: 6,
+            name: "6. LAWSON 鮮肉店 (Omoromachi 4-chome)",
+            address: "4 Chome-10-2 Omoromachi, Naha, Okinawa 900-0006日本",
+            lat: 26.224856,
+            lng: 127.698335,
+            gmap: "https://maps.google.com/?cid=12920079886250661540",
+            details: "🎯 備忘：進去買 Coleman 雨衣！"
+        }
+    ];
+
+    // 初始化地圖（中心點設在那霸新都心一帶）
+    const map = L.map('map').setView([26.2285, 127.6950], 15);
+
+    // 載入高畫質地圖樣式
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    const markers = {};
+
+    // 渲染左側列表與地圖標記
+    const listContainer = document.getElementById('place-list');
+    
+    locations.forEach(loc => {
+        // 1. 建立地圖標記 (Marker)
+        const marker = L.marker([loc.lat, loc.lng]).addTo(map);
+        
+        let popupContent = `
+            <div style="font-family: sans-serif; min-width:180px;">
+                <h3 style="margin:0 0 5px 0; font-size:14px;">${loc.name}</h3>
+                <p style="margin:0 0 8px 0; font-size:12px; color:#666;">${loc.address}</p>
+                <a href="${loc.gmap}" target="_blank" style="font-size:12px; color:#fff; background:#3498db; padding:3px 8px; border-radius:3px; text-decoration:none; display:inline-block;">在 Google 地圖中查看</a>
+            </div>
+        `;
+        marker.bindPopup(popupContent);
+        markers[loc.id] = marker;
+
+        // 2. 建立左側卡片 HTML
+        const card = document.createElement('div');
+        card.className = 'place-card';
+        card.innerHTML = `
+            <div class="place-name">${loc.name}</div>
+            <div class="place-address">${loc.address}</div>
+            ${loc.details ? `<div class="sub-items">${loc.details}</div>` : ''}
+            <a href="${loc.gmap}" target="_blank" class="gmap-btn" onclick="event.stopPropagation();">🧭 開啟 Google 地圖</a>
+        `;
+
+        // 點擊左側卡片，地圖中心移動並跳出氣泡
+        card.addEventListener('click', () => {
+            map.flyTo([loc.lat, loc.lng], 17, { animate: true, duration: 1 });
+            markers[loc.id].openPopup();
+        });
+
+        listContainer.appendChild(card);
+    });
+</script>
+
+</body>
+</html>
